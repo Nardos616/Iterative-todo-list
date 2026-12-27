@@ -85,6 +85,9 @@ const CategoryManager = (() => {
 
     if (tasksUpdated) {
       StorageService.saveTasks(tasks);
+      if (typeof TaskManager !== 'undefined' && typeof TaskManager.reloadFromStorage === 'function') {
+        TaskManager.reloadFromStorage();
+      }
     }
 
     StorageService.saveCategories(filtered);
