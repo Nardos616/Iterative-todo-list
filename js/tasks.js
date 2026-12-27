@@ -29,6 +29,11 @@ const TaskManager = (() => {
     updateSidebarCounters();
   };
 
+  const reloadFromStorage = () => {
+    tasks = StorageService.getTasks();
+    return tasks;
+  };
+
   const getAllTasks = () => tasks;
 
   const getTaskById = (id) => tasks.find(t => t.id === id) || null;
@@ -82,7 +87,7 @@ const TaskManager = (() => {
       priority: settings.defaultPriority || 'medium',
       status: 'todo',
       categoryId: currentCategoryId || null,
-      dueDate: activeNavigation === 'today' ? new Date().toISOString().split('T')[0] : null
+      dueDate: activeNavigation === 'today' ? StorageService.getLocalDateStr() : null
     });
   };
 
@@ -94,6 +99,9 @@ const TaskManager = (() => {
     const wasCompleted = oldTask.status === 'completed';
     const isNowCompleted = updatedFields.status === 'completed';
 
+    const todayStr = StorageService.getLocalDateStr();
+    const dueDateChanged = updatedFields.dueDate !== undefined && updatedFields.dueDate !== oldTask.dueDate;
+
     // Merge updates
     tasks[index] = {
       ...oldTask,
@@ -101,6 +109,10 @@ const TaskManager = (() => {
       title: updatedFields.title ? updatedFields.title.trim() : oldTask.title,
       description: updatedFields.description !== undefined ? updatedFields.description.trim() : oldTask.description
     };
+
+    if (dueDateChanged && (!tasks[index].dueDate || tasks[index].dueDate >= todayStr)) {
+      tasks[index].overdueNotified = false;
+    }
 
     // If status changed to completed, handle recurrence
     if (!wasCompleted && isNowCompleted) {
@@ -346,7 +358,7 @@ const TaskManager = (() => {
 
   // --- Filtering & Sorting ---
   const getFilteredAndSortedTasks = () => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = StorageService.getLocalDateStr();
 
     let result = tasks.filter(task => {
       // 1. Navigation Filter
@@ -461,7 +473,7 @@ const TaskManager = (() => {
       const isChecked = task.status === 'completed';
       const isSelected = selectedTaskIds.has(task.id);
       const category = task.categoryId ? CategoryManager.getById(task.categoryId) : null;
-      const dueDateInfo = formatDueDateBadge(task.dueDate);
+      const dueDateInfo = formatDueDateBadge(task.dueDate, isChecked);
       const recurrenceLabel = RecurringEngine.getRecurrenceLabel(task.recurrence);
 
       return `
@@ -520,7 +532,7 @@ const TaskManager = (() => {
       const isChecked = task.status === 'completed';
       const isSelected = selectedTaskIds.has(task.id);
       const category = task.categoryId ? CategoryManager.getById(task.categoryId) : null;
-      const dueDateInfo = formatDueDateBadge(task.dueDate);
+      const dueDateInfo = formatDueDateBadge(task.dueDate, isChecked);
       const recurrenceLabel = RecurringEngine.getRecurrenceLabel(task.recurrence);
 
       return `
@@ -594,7 +606,7 @@ const TaskManager = (() => {
             </div>
           ` : cards.map(task => {
             const category = task.categoryId ? CategoryManager.getById(task.categoryId) : null;
-            const dueDateInfo = formatDueDateBadge(task.dueDate);
+            const dueDateInfo = formatDueDateBadge(task.dueDate, task.status === 'completed');
             const recurrenceLabel = RecurringEngine.getRecurrenceLabel(task.recurrence);
 
             return `
@@ -847,7 +859,7 @@ const TaskManager = (() => {
 
   // Update counters on sidebar items
   const updateSidebarCounters = () => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = StorageService.getLocalDateStr();
 
     const allCount = tasks.filter(t => t.status !== 'completed').length;
     const todayCount = tasks.filter(t => t.dueDate === todayStr && t.status !== 'completed').length;
@@ -885,13 +897,19 @@ const TaskManager = (() => {
   };
 
   // Helper: Friendly Due Date Badge
-  const formatDueDateBadge = (dueDateStr) => {
+  const formatDueDateBadge = (dueDateStr, isCompleted = false) => {
     if (!dueDateStr) return null;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = StorageService.getLocalDateStr();
     const dueObj = new Date(dueDateStr + 'T00:00:00');
     const todayObj = new Date(todayStr + 'T00:00:00');
 
     const diffDays = Math.round((dueObj - todayObj) / 86400000);
+    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const shortDate = `${monthNames[dueObj.getMonth()]} ${dueObj.getDate()}`;
+
+    if (isCompleted) {
+      return { label: shortDate, className: '' };
+    }
 
     if (diffDays < 0) {
       return { label: `Overdue (${Math.abs(diffDays)}d ago)`, className: 'overdue' };
@@ -900,9 +918,8 @@ const TaskManager = (() => {
     } else if (diffDays === 1) {
       return { label: 'Tomorrow', className: '' };
     } else {
-      const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
       return {
-        label: `${monthNames[dueObj.getMonth()]} ${dueObj.getDate()}`,
+        label: shortDate,
         className: ''
       };
     }
@@ -928,6 +945,7 @@ const TaskManager = (() => {
 
   return {
     init,
+    reloadFromStorage,
     getAllTasks,
     getTaskById,
     createTask,
