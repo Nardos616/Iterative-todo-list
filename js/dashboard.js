@@ -15,7 +15,7 @@ const DashboardView = (() => {
 
   const updateDashboard = () => {
     const tasks = TaskManager.getAllTasks();
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = StorageService.getLocalDateStr();
 
     // Compute metrics
     const totalCount = tasks.length;
@@ -203,20 +203,20 @@ const DashboardView = (() => {
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
+      const dateStr = StorageService.getLocalDateStr(d);
       dayLabels.push(`${dayNames[d.getDay()]} (${d.getMonth() + 1}/${d.getDate()})`);
 
-      // Count tasks completed on this date
+      // Count tasks completed on this date (compared in local timezone)
       const comp = tasks.filter(t => {
         if (!t.completedAt) return false;
-        return t.completedAt.startsWith(dateStr);
+        return StorageService.getLocalDateStr(new Date(t.completedAt)) === dateStr;
       }).length;
       completedCounts.push(comp);
 
-      // Count tasks created on this date
+      // Count tasks created on this date (compared in local timezone)
       const creat = tasks.filter(t => {
         if (!t.createdAt) return false;
-        return t.createdAt.startsWith(dateStr);
+        return StorageService.getLocalDateStr(new Date(t.createdAt)) === dateStr;
       }).length;
       createdCounts.push(creat);
     }
