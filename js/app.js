@@ -409,10 +409,22 @@ window.App = (() => {
 
     const reminderEnabled = document.getElementById('task-form-reminder-toggle').checked;
     const reminderTime = document.getElementById('task-form-reminder-time').value || '09:00';
+    let reminderNotified = false;
+    if (activeEditingTaskId) {
+      const existingTask = TaskManager.getTaskById(activeEditingTaskId);
+      const existingRem = existingTask && existingTask.reminder ? existingTask.reminder : {};
+      const reminderUnchanged =
+        Boolean(existingRem.enabled) === reminderEnabled &&
+        (existingRem.time || '09:00') === reminderTime &&
+        (existingTask ? existingTask.dueDate : null) === dueDate;
+      if (reminderUnchanged) {
+        reminderNotified = Boolean(existingRem.notified);
+      }
+    }
     const reminder = {
       enabled: reminderEnabled,
       time: reminderTime,
-      notified: false
+      notified: reminderNotified
     };
 
     if (activeEditingTaskId) {
