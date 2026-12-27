@@ -277,7 +277,7 @@ const NotificationManager = (() => {
     const checkReminders = () => {
       const tasks = StorageService.getTasks();
       const now = new Date();
-      const todayStr = now.toISOString().split('T')[0];
+      const todayStr = StorageService.getLocalDateStr(now);
       const currentTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
       let updated = false;
@@ -320,6 +320,9 @@ const NotificationManager = (() => {
 
       if (updated) {
         StorageService.saveTasks(tasks);
+        if (typeof TaskManager !== 'undefined' && typeof TaskManager.reloadFromStorage === 'function') {
+          TaskManager.reloadFromStorage();
+        }
       }
     };
 
