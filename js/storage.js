@@ -142,6 +142,14 @@ const StorageService = (() => {
     }
   };
 
+  // Format a Date object as local 'YYYY-MM-DD' (avoids UTC offset bugs)
+  const getLocalDateStr = (date = new Date()) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
   // --- Export JSON Backup ---
   const exportData = () => {
     const payload = {
@@ -155,7 +163,7 @@ const StorageService = (() => {
 
     const jsonString = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(payload, null, 2));
     const downloadAnchor = document.createElement('a');
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateStr();
     downloadAnchor.setAttribute('href', jsonString);
     downloadAnchor.setAttribute('download', `iterative-todo-backup-${today}.json`);
     document.body.appendChild(downloadAnchor);
@@ -209,6 +217,7 @@ const StorageService = (() => {
     saveNotifications,
     getUndoStack,
     saveUndoStack,
+    getLocalDateStr,
     exportData,
     importData,
     clearAllData
